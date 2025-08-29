@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Mystery Kitchen</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #222;
+      color: #fff;
+      margin: 0;
+      padding: 0;
+      text-align: center;
+    }
+    header {
+      background: #333;
+      padding: 20px;
+    }
+    h1 { margin: 0; }
+    main { padding: 20px; }
+    .rooms {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 20px;
+    }
+    .room {
+      background: #444;
+      padding: 20px;
+      border-radius: 12px;
+      cursor: pointer;
+      width: 150px;
+      transition: 0.3s;
+    }
+    .room:hover { background: #666; }
+    .recipes {
+      margin-top: 20px;
+      display: none;
+    }
+    .recipe {
+      background: #555;
+      margin: 10px auto;
+      padding: 10px;
+      border-radius: 8px;
+      width: 60%;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+    .recipe:hover { background: #777; }
+    .solved {
+      background: green !important;
+      text-decoration: line-through;
+    }
+    .progress {
+      margin-top: 20px;
+      background: #555;
+      border-radius: 10px;
+      height: 20px;
+      overflow: hidden;
+      width: 80%;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    .progress-fill {
+      background: limegreen;
+      height: 100%;
+      width: 0%;
+      transition: width 0.5s;
+    }
+
+    /* Modal */
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.7);
+      justify-content: center;
+      align-items: center;
+      z-index: 10;
+    }
+    .modal-content {
+      background: #333;
+      padding: 20px;
+      border-radius: 12px;
+      text-align: center;
+      width: 300px;
+      color: #fff;
+      box-shadow: 0 0 15px rgba(0,255,0,0.8);
+      animation: zoomIn 0.5s ease;
+    }
+    @keyframes zoomIn {
+      from { transform: scale(0.5); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .modal h2 {
+      color: #4CAF50;
+      margin-bottom: 15px;
+      font-size: 22px;
+    }
+    .modal button {
+      background: #4CAF50;
+      border: none;
+      padding: 10px 20px;
+      margin-top: 15px;
+      cursor: pointer;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 16px;
+      transition: 0.3s;
+    }
+    .modal button:hover { background: #45a049; }
+
+    footer {
+      margin-top: 20px;
+      font-size: 14px;
+      color: #aaa;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🥘 Mystery Kitchen 🕵️‍♀️</h1>
+    <p>Haz clic en una habitación y resuelve las recetas</p>
+  </header>
+
+  <main>
+    <section class="rooms">
+      <div class="room" data-room="entrada">Entrada</div>
+      <div class="room" data-room="cocina">Cocina</div>
+      <div class="room" data-room="despensa">Despensa</div>
+      <div class="room" data-room="biblioteca">Biblioteca</div>
+    </section>
+
+    <section class="recipes" id="recipes"></section>
+
+    <div class="progress">
+      <div class="progress-fill" id="progress-bar"></div>
+    </div>
+  </main>
+
+  <footer>
+    &copy; 2025 Mystery Kitchen - Prototipo de juego
+  </footer>
+
+  <!-- Modal -->
+  <div class="modal" id="modal">
+    <div class="modal-content">
+      <h2 id="modal-title">¡Felicidades!</h2>
+      <p id="modal-text"></p>
+      <button id="modal-btn">Cerrar</button>
+    </div>
+  </div>
+
+  <script>
+    const rooms = {
+      entrada: [
+        { title: "Receta secreta de la abuela", solved: false },
+        { title: "Enigma del café", solved: false }
+      ],
+      cocina: [
+        { title: "El pastel encantado", solved: false },
+        { title: "La sopa invisible", solved: false }
+      ],
+      despensa: [
+        { title: "El frasco misterioso", solved: false },
+        { title: "El queso perdido", solved: false }
+      ],
+      biblioteca: [
+        { title: "El libro de especias", solved: false },
+        { title: "La fórmula prohibida", solved: false }
+      ]
+    };
+
+    const trivia = [
+      { q: "El agua hierve a 100°C a nivel del mar. (v/f)", ans: "v" },
+      { q: "La sal es dulce. (v/f)", ans: "f" },
+      { q: "El cacao viene de una planta. (v/f)", ans: "v" },
+      { q: "El arroz crece en el desierto. (v/f)", ans: "f" }
+    ];
+
+    const recipesSection = document.getElementById("recipes");
+    const progressBar = document.getElementById("progress-bar");
+    const modal = document.getElementById("modal");
+    const modalTitle = document.getElementById("modal-title");
+    const modalText = document.getElementById("modal-text");
+    const modalBtn = document.getElementById("modal-btn");
+
+    let gameCompleted = false; // 🔑 evitar bucle
+    let triviaIndex = 0;
+
+    document.querySelectorAll(".room").forEach(room => {
+      room.addEventListener("click", () => showRecipes(room.dataset.room));
+    });
+
+    function showRecipes(roomName) {
+      recipesSection.innerHTML = "";
+      rooms[roomName].forEach((r, i) => {
+        const div = document.createElement("div");
+        div.className = "recipe" + (r.solved ? " solved" : "");
+        div.textContent = r.title;
+        div.addEventListener("click", () => {
+          if (!r.solved) {
+            r.solved = true;
+            div.classList.add("solved");
+            checkCompletion();
+          }
+        });
+        recipesSection.appendChild(div);
+      });
+      recipesSection.style.display = "block";
+    }
+
+    function checkCompletion() {
+      let total = 0, solved = 0;
+      for (const room in rooms) {
+        rooms[room].forEach(r => {
+          total++;
+          if (r.solved) solved++;
+        });
+      }
+      progressBar.style.width = (solved / total) * 100 + "%";
+
+      if (solved === total && !gameCompleted) {
+        gameCompleted = true;
+        showFelicidades();
+      }
+    }
+
+    function showFelicidades() {
+      modalTitle.textContent = "¡Felicidades!";
+      modalText.textContent = "Has resuelto todas las recetas 🎉";
+      modal.style.display = "flex";
+      modalBtn.onclick = () => {
+        modal.style.display = "none";
+        askTrivia();
+      };
+    }
+
+    function askTrivia() {
+      const t = trivia[triviaIndex % trivia.length];
+      modalTitle.textContent = "Pregunta V/F";
+      modalText.textContent = t.q;
+      modal.style.display = "flex";
+      modalBtn.textContent = "Responder";
+      modalBtn.onclick = () => {
+        let ans = prompt("Escribe 'v' para verdadero o 'f' para falso:");
+        if (ans && ans.toLowerCase() === t.ans) {
+          alert("✅ Correcto!");
+          modal.style.display = "none";
+          triviaIndex++;
+        } else {
+          alert("❌ Incorrecto, intenta de nuevo.");
+          askTrivia();
+        }
+      };
+    }
+  </script>
+</body>
+</html>
